@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ma ruche</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#FFF3CC;color:#3B2400;font-family:ui-rounded,system-ui,sans-serif}
+main{max-width:420px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px}.card{flex:1;background:#fff;border-radius:18px;padding:12px 14px}
+.card small{display:block;color:#6B5330}.card b{font-size:22px}
+h1{margin:0;text-align:center;font-size:28px}
+svg{width:100%;max-width:300px;margin:0 auto}
+.bar{height:16px;border-radius:8px;background:#F1E3BC;margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#E8940C}
+button{font:600 17px ui-rounded,system-ui,sans-serif;min-height:54px;border-radius:27px;border:2px solid #3B2400;background:transparent;color:#3B2400}
+button.main{background:#3B2400;color:#FFF3CC}
+button:disabled{opacity:.45}
+p{margin:0;font-size:13px;color:#6B5330;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><div class="card"><small>Diamants</small><b id="d">0</b></div><div class="card"><small>Pièces</small><b id="c">0</b></div></div>
+<h1>Ma ruche</h1>
+<svg viewBox="60 20 230 225" role="img" aria-label="Une ruche">
+<circle cx="175" cy="140" r="105" fill="#FFE08A"/><path d="M167 22h16v34h-16z" fill="#7A4A12"/>
+<rect x="128" y="50" width="94" height="42" rx="21" fill="#F2A81D"/><rect x="108" y="86" width="134" height="44" rx="22" fill="#E8940C"/>
+<rect x="96" y="124" width="158" height="46" rx="23" fill="#F2A81D"/><rect x="104" y="164" width="142" height="44" rx="22" fill="#E8940C"/>
+<rect x="124" y="202" width="102" height="38" rx="19" fill="#F2A81D"/><path d="M152 208v-22a23 23 0 0 1 46 0v22z" fill="#4A2A05"/>
+<g transform="translate(92 66)"><ellipse cx="0" cy="-17" rx="11" ry="15" fill="#fff"/><ellipse rx="23" ry="16" fill="#FFC928"/><path d="M-4-15v30M9-13v26" stroke="#3B2400" stroke-width="7"/><circle cx="-14" cy="-2" r="3"/></g>
+<g transform="translate(262 112)"><ellipse cx="0" cy="-17" rx="11" ry="15" fill="#fff"/><ellipse rx="23" ry="16" fill="#FFC928"/><path d="M-8-13v26M5-15v30" stroke="#3B2400" stroke-width="7"/><circle cx="15" cy="-2" r="3"/></g>
+</svg>
+<div class="card">
+<div style="display:flex;justify-content:space-between"><span id="state">Récolte en cours</span><b id="t"></b></div>
+<div class="bar"><i id="f"></i></div>
+<small id="info"></small>
+</div>
+<button class="main" id="harvest"></button>
+<button id="bonus">Pub bonus : +1 pièce</button>
+<button id="up"></button>
+<button id="fast">Mode test rapide : non</button>
+<p id="msg" aria-live="polite">Version test : pubs simulées, aucun retrait.</p>
+</main>
+<script>
+const LEVELS=[{rate:20,cost:0},{rate:24,cost:300},{rate:28,cost:600}];
+let s={d:0,c:0,l:0,start:Date.now(),ads:0},fast=false,busy=false;
+try{Object.assign(s,JSON.parse(localStorage.getItem("ruche")))}catch(e){}
+const $=i=>document.getElementById(i);
+const save=()=>{try{localStorage.setItem("ruche",JSON.stringify(s))}catch(e){}};
+const span=()=>fast?60000:3600000;
+const ratio=()=>Math.min(1,(Date.now()-s.start)/span());
+function draw(){
+const r=ratio(),rate=LEVELS[s.l].rate,left=Math.ceil((1-r)*span()/1000),next=LEVELS[s.l+1];
+$("d").textContent=s.d.toLocaleString("fr-FR");$("c").textContent=s.c;
+$("f").style.width=r*100+"%";
+$("state").textContent=r<1?"Récolte en cours":"Ruche pleine";
+$("t").textContent=r<1?Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Prêt";
+$("info").textContent=Math.floor(r*rate)+" diamants sur "+rate;
+$("harvest").textContent=r<1?"Patiente encore":"Regarder une pub ("+(s.ads+1)+"/4)";
+$("harvest").disabled=busy||r<1;$("bonus").disabled=busy;
+$("up").textContent=next?"Améliorer : "+next.rate+" diamants/h ("+next.cost+" pièces)":"Niveau maximum atteint";
+$("up").disabled=!next||s.c<next.cost;
+}
+function ad(done){busy=true;$("msg").textContent="Pub simulée en cours…";draw();
+setTimeout(()=>{busy=false;done();save();draw()},2000)}
+$("harvest").onclick=()=>ad(()=>{s.ads++;
+if(s.ads<4){$("msg").textContent="Encore "+(4-s.ads)+" pub(s) pour récolter.";return}
+const g=LEVELS[s.l].rate;s.d+=g;s.ads=0;s.start=Date.now();$("msg").textContent="+"+g+" diamants récoltés !"});
+$("bonus").onclick=()=>ad(()=>{s.c++;$("msg").textContent="+1 pièce"});
+$("up").onclick=()=>{const n=LEVELS[s.l+1];if(n&&s.c>=n.cost){s.c-=n.cost;s.l++;save();draw()}};
+$("fast").onclick=()=>{fast=!fast;$("fast").textContent="Mode test rapide : "+(fast?"oui (1 h = 1 min)":"non");draw()};
+if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}
+draw();setInterval(draw,500);
+</script>
+</body>
+</html>
